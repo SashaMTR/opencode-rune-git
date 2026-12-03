@@ -11,19 +11,10 @@ permissions:
 jobs:
   bump:
     runs-on: ubuntu-latest
-    container:
-      image: archlinux:latest
     steps:
-      - name: Install git
-        run: pacman -Syu --noconfirm --needed git
-
       - uses: actions/checkout@v4
 
-      - name: Install packaging tools
-        run: pacman -S --noconfirm --needed base-devel
-
       - name: Update pkgver from upstream dev
-        id: bump
         run: |
           git clone --filter=blob:none --single-branch --branch dev https://github.com/anomalyco/opencode-rune.git /tmp/upstream
           count=$(git -C /tmp/upstream rev-list --count HEAD)
@@ -31,19 +22,29 @@ jobs:
           new="0.0.0.dev.r${count}.g${hash}"
           old=$(sed -n 's/^pkgver=//p' PKGBUILD)
           if [ "$new" = "$old" ]; then
-            echo "changed=false" >> "$GITHUB_OUTPUT"
+            echo "pkgver is already current: $new"
             exit 0
           fi
-          sed -i "s/^pkgver=.*/pkgver=$new/" PKGBUILD
-          useradd -m builder || true
-          chown -R builder:builder "$GITHUB_WORKSPACE"
-          su builder -c "cd '$GITHUB_WORKSPACE' && makepkg --printsrcinfo" > .SRCINFO
+
+          python3 - <<PY
+          import re
+          from pathlib import Path
+          new = "$new"
+          p = Path("PKGBUILD")
+          t = p.read_text()
+          t = re.sub(r"^pkgver=.*$", "pkgver=" + new, t, count=1, flags=re.M)
+          p.write_text(t)
+          p = Path(".SRCINFO")
+          t = p.read_text()
+          t = re.sub(r"^\tpkgver = .*$", "\tpkgver = " + new, t, count=1, flags=re.M)
+          p.write_text(t)
+          PY
+
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add PKGBUILD .SRCINFO
           git commit -m "Update pkgver"
           git push
-          echo "changed=true" >> "$GITHUB_OUTPUT"
 
       - name: Push package to AUR
         env:
