@@ -1,0 +1,42 @@
+name: aur
+
+on:
+  workflow_dispatch:
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Push package to AUR
+        env:
+          AUR_SSH_PRIVATE_KEY: ${{ secrets.AUR_SSH_PRIVATE_KEY }}
+        run: |
+          install -d -m 700 ~/.ssh
+          printf '%s\n' "$AUR_SSH_PRIVATE_KEY" > ~/.ssh/id_ed25519
+          chmod 600 ~/.ssh/id_ed25519
+          ssh-keyscan aur.archlinux.org >> ~/.ssh/known_hosts
+
+          if git clone ssh://aur@aur.archlinux.org/opencode-rune-git.git aur-repo; then
+            cd aur-repo
+          else
+            rm -rf aur-repo
+            mkdir aur-repo
+            cd aur-repo
+            git init
+            git remote add origin ssh://aur@aur.archlinux.org/opencode-rune-git.git
+          fi
+
+          cp ../PKGBUILD ../.SRCINFO ../opencode-rune.desktop ../opencode-rune.apparmor .
+          git config user.name "Sasha Marie te Rehorst"
+          git config user.email "sasha.marieterehorst@gmail.com"
+          git add PKGBUILD .SRCINFO opencode-rune.desktop opencode-rune.apparmor
+
+          if git diff --cached --quiet; then
+            echo "AUR package is already up to date."
+            exit 0
+          fi
+
+          git commit -m "Update package"
+          git push origin HEAD:master
