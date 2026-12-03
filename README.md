@@ -13,7 +13,7 @@ built from the upstream `dev` branch.
 
 ## Notes
 
-- Upstream has no stable desktop channel; `dev` is the only one.
+- Upstream has no stable desktop channel; `dev` is the only one. A stable package will be added if upstream starts one.
 - Conflicts with `opencode-rune-bin`; provides `opencode-rune`.
 - Requires the `opencode` CLI.
 - The desktop entry starts the app with `OPENCODE_FLAGS=full_codemode`.
