@@ -23,3 +23,9 @@ built from the upstream `dev` branch.
 AUR: https://aur.archlinux.org/packages/opencode-rune-git
 
 License: MIT
+
+## CI
+
+- autoupdate checks upstream dev, updates pkgver, validates package metadata
+  with namcap and makepkg --printsrcinfo, then pushes to AUR.
+- build-test builds the package in a clean Arch container weekly and on demand.
