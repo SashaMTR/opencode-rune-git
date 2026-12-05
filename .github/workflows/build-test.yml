@@ -6,6 +6,12 @@ on:
     # Canary hebdomadaire. Le schedule GitHub peut être retardé/perdu ;
     # le workflow reste dispatchable manuellement.
     - cron: "0 4 * * 0"
+  push:
+    branches:
+      - main
+    paths:
+      - PKGBUILD
+      - .SRCINFO
 
 permissions:
   contents: read
