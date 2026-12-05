@@ -4,6 +4,14 @@ on:
   workflow_run:
     workflows: ["build-test"]
     types: [completed]
+  workflow_dispatch:
+    inputs:
+      build_run_id:
+        description: "build-test run ID"
+        required: true
+      head_sha:
+        description: "build-test commit SHA"
+        required: true
 
 permissions:
   contents: write
@@ -11,18 +19,18 @@ permissions:
 
 jobs:
   publish:
-    if: ${{ github.event.workflow_run.conclusion == 'success' }}
+    if: ${{ github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.event.workflow_run.head_sha }}
+          ref: ${{ inputs.head_sha || github.event.workflow_run.head_sha }}
 
       - uses: actions/download-artifact@v4
         with:
           name: opencode-rune-pkg
           path: pkg
-          run-id: ${{ github.event.workflow_run.id }}
+          run-id: ${{ inputs.build_run_id || github.event.workflow_run.id }}
           github-token: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Publish binary release and AUR package

@@ -16,6 +16,7 @@ on:
 permissions:
   contents: read
   issues: write
+  actions: write
 
 concurrency:
   group: build-test
@@ -79,6 +80,11 @@ jobs:
           path: out/*.pkg.tar.zst
           if-no-files-found: error
           retention-days: 7
+
+      - name: Trigger publish-bin
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh workflow run publish-bin --repo "${{ github.repository }}" --ref main -f build_run_id="${{ github.run_id }}" -f head_sha="${{ github.sha }}"
 
       - name: Open issue on failure
         if: failure()
