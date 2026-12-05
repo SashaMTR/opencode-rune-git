@@ -72,10 +72,16 @@ jobs:
           echo "changed=true" >> "$GITHUB_OUTPUT"
 
       - name: Push package to AUR
-        if: steps.bump.outputs.changed == 'true'
         env:
           AUR_SSH_PRIVATE_KEY: ${{ secrets.AUR_SSH_PRIVATE_KEY }}
         run: |
+          local_pkgver=$(sed -n 's/^pkgver=//p' PKGBUILD)
+          aur_pkgver=$(curl -fsSL --max-time 20 "https://aur.archlinux.org/cgit/aur.git/plain/PKGBUILD?h=opencode-rune-git" | sed -n 's/^pkgver=//p' | head -1 || true)
+          if [ "$aur_pkgver" = "$local_pkgver" ]; then
+            echo "AUR already at $local_pkgver"
+            exit 0
+          fi
+
           install -d -m 700 ~/.ssh
           printf '%s\n' "$AUR_SSH_PRIVATE_KEY" > ~/.ssh/id_ed25519
           chmod 600 ~/.ssh/id_ed25519

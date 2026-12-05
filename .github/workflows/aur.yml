@@ -2,14 +2,6 @@ name: aur
 
 on:
   workflow_dispatch:
-  push:
-    branches:
-      - main
-    paths:
-      - PKGBUILD
-      - .SRCINFO
-      - opencode-rune.desktop
-      - opencode-rune.apparmor
 
 concurrency:
   group: aur-publish
