@@ -2,7 +2,9 @@ name: bump
 
 on:
   schedule:
-    - cron: "17 4 * * *"
+    # GitHub Actions minimum : toutes les 5 minutes. Le workflow sort en
+    # quelques secondes si le HEAD upstream n'a pas changé.
+    - cron: "*/5 * * * *"
   workflow_dispatch:
 
 permissions:
@@ -20,7 +22,16 @@ jobs:
       - uses: actions/checkout@v4
 
       - name: Update pkgver from upstream dev
+        id: bump
         run: |
+          head=$(git ls-remote https://github.com/anomalyco/opencode-rune.git refs/heads/dev | awk '{print substr($1,1,7)}')
+          old_hash=$(sed -n 's/^pkgver=.*\.g//p' PKGBUILD)
+          if [ -n "$head" ] && [ "$head" = "$old_hash" ]; then
+            echo "upstream unchanged: $head"
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
           git clone --filter=blob:none --single-branch --branch dev https://github.com/anomalyco/opencode-rune.git /tmp/upstream
           count=$(git -C /tmp/upstream rev-list --count HEAD)
           hash=$(git -C /tmp/upstream rev-parse --short=7 HEAD)
@@ -28,6 +39,7 @@ jobs:
           old=$(sed -n 's/^pkgver=//p' PKGBUILD)
           if [ "$new" = "$old" ]; then
             echo "pkgver is already current: $new"
+            echo "changed=false" >> "$GITHUB_OUTPUT"
             exit 0
           fi
 
@@ -57,8 +69,10 @@ jobs:
             sleep 3
           done
           [ "$pushed" = 1 ]
+          echo "changed=true" >> "$GITHUB_OUTPUT"
 
       - name: Push package to AUR
+        if: steps.bump.outputs.changed == 'true'
         env:
           AUR_SSH_PRIVATE_KEY: ${{ secrets.AUR_SSH_PRIVATE_KEY }}
         run: |
