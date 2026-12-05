@@ -6,6 +6,11 @@ on:
     # quelques secondes si le HEAD upstream n'a pas changé.
     - cron: "2-59/5 * * * *"
   workflow_dispatch:
+    inputs:
+      validate_only:
+        description: "Run package metadata validation even if nothing changed"
+        required: false
+        default: "false"
 
 permissions:
   contents: write
@@ -71,7 +76,45 @@ jobs:
           [ "$pushed" = 1 ]
           echo "changed=true" >> "$GITHUB_OUTPUT"
 
+      - name: Check AUR
+        id: aur
+        run: |
+          if [ "${{ inputs.validate_only }}" = "true" ]; then
+            echo "validation forced by workflow_dispatch"
+            echo "needed=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          local_pkgver=$(sed -n 's/^pkgver=//p' PKGBUILD)
+          aur_version=$(curl -fsSL --max-time 20 "https://aur.archlinux.org/rpc/v5/info?arg[]=opencode-rune-git" | python3 -c 'import sys,json; d=json.load(sys.stdin); print(d["results"][0]["Version"])' 2>/dev/null || true)
+          aur_pkgver="${aur_version%-*}"
+          if [ "$aur_pkgver" = "$local_pkgver" ]; then
+            echo "AUR already at $local_pkgver"
+            echo "needed=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "AUR needs update: ${aur_pkgver:-unknown} -> $local_pkgver"
+            echo "needed=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Validate package metadata
+        if: steps.bump.outputs.changed == 'true' || steps.aur.outputs.needed == 'true'
+        run: |
+          set -euo pipefail
+          docker run --rm -v "$PWD:/src:ro" -w /tmp archlinux:latest bash -c '
+            set -euo pipefail
+            pacman -Syu --noconfirm --needed base-devel git namcap >/dev/null
+            mkdir -p /tmp/pkg
+            tar -C /src --exclude=.git -cf - . | tar -C /tmp/pkg -xf -
+            cd /tmp/pkg
+            id -u builder >/dev/null 2>&1 || useradd -m builder
+            chown -R builder:builder /tmp/pkg
+            bash -n PKGBUILD
+            su - builder -c "cd /tmp/pkg && namcap PKGBUILD"
+            su - builder -c "cd /tmp/pkg && makepkg --printsrcinfo" > /tmp/pkg/.SRCINFO.generated
+            diff -u .SRCINFO .SRCINFO.generated
+          '
+
       - name: Push package to AUR
+        if: steps.bump.outputs.changed == 'true' || steps.aur.outputs.needed == 'true'
         env:
           AUR_SSH_PRIVATE_KEY: ${{ secrets.AUR_SSH_PRIVATE_KEY }}
         run: |
