@@ -28,4 +28,5 @@ License: MIT
 
 - autoupdate checks upstream dev, updates pkgver, validates package metadata
   with namcap and makepkg --printsrcinfo, then pushes to AUR.
-- build-test builds the package in a clean Arch container weekly and on demand.
+- build-test builds the package in a clean Arch container weekly, after each
+  update (dispatched by autoupdate), and on demand.
