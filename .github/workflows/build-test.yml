@@ -45,10 +45,12 @@ jobs:
       - name: Build package in clean Arch container
         run: |
           set -euo pipefail
+          mkdir -p out
           docker run --rm \
             -e HOST_UID="$(id -u)" \
             -e HOST_GID="$(id -g)" \
             -v "$PWD:/src:ro" \
+            -v "$PWD/out:/out" \
             -v "$HOME/.cargo:/home/builder/.cargo" \
             -v "$HOME/.cache/seer:/home/builder/.cache/seer" \
             -w /tmp archlinux:latest bash -c '
@@ -65,9 +67,18 @@ jobs:
             chmod 0440 /etc/sudoers.d/builder
             chown -R "$HOST_UID:$HOST_GID" /tmp/build
             su - builder -c "cd /tmp/build && makepkg -s --noconfirm"
+            cp /tmp/build/*.pkg.tar.zst /out/
             namcap PKGBUILD
             namcap *.pkg.tar.zst
           '
+
+      - name: Upload package artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: opencode-rune-pkg
+          path: out/*.pkg.tar.zst
+          if-no-files-found: error
+          retention-days: 7
 
       - name: Open issue on failure
         if: failure()
