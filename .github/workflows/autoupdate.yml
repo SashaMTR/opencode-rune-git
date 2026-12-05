@@ -14,6 +14,7 @@ on:
 
 permissions:
   contents: write
+  actions: write
 
 concurrency:
   group: bump
@@ -156,3 +157,9 @@ jobs:
             sleep 3
           done
           [ "$pushed" = 1 ]
+
+      - name: Trigger full build test
+        if: steps.bump.outputs.changed == 'true' || steps.aur.outputs.needed == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh workflow run build-test --repo "${{ github.repository }}" --ref main
