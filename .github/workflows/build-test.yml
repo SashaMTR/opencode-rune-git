@@ -15,6 +15,7 @@ on:
 
 permissions:
   contents: read
+  issues: write
 
 concurrency:
   group: build-test
@@ -44,3 +45,17 @@ jobs:
             namcap PKGBUILD
             namcap *.pkg.tar.zst
           '
+
+      - name: Open issue on failure
+        if: failure()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          count=$(gh issue list --repo "${{ github.repository }}" --state open --search "build-test failed" --json number --jq 'length')
+          if [ "$count" = "0" ]; then
+            gh issue create --repo "${{ github.repository }}" \
+              --title "build-test failed on $(date -u +%Y-%m-%dT%H:%MZ)" \
+              --body "Build test failed: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+          else
+            echo "An open build-test issue already exists."
+          fi
